@@ -17,8 +17,6 @@
    x[, `:=`(EVENT = as.character(EVENT), TIME = as.numeric(TIME))]
    ew[, event := as.character(event)]
 
-
-
    # --- Event matching ---
    missing_evts <- setdiff(unique(x$EVENT), ew$event)
    if (length(missing_evts))
@@ -32,44 +30,80 @@
    term_ind <- if (length(term_events)) term_events[1] else NA_character_
    cens_ind <- if (length(cens_events)) cens_events[1] else NA_character_
 
-   # --- Consolidate events, integer key, sort ---
+   # --- Consolidate events ---
    x[EVENT %in% term_events, EVENT := term_ind]
    x[EVENT %in% cens_events, EVENT := cens_ind]
-   x[, i_key := as.integer(frank(ID, ties.method = "dense"))]  # <-- changed
+
+   # -- Integer key, sort, n ---
+   x[, i_key := as.integer(frank(ID, ties.method = "dense"))]
    setorder(x, i_key, TIME)
    n <- max(x$i_key)
 
-   # first row per subject among the rows in `idx` (x is sorted by i_key, TIME)
+   # --- Helper function for sorting ---
    first_per_subject <- function(idx) idx[!duplicated(x$i_key[idx])]
 
-   # --- Logic checks (no group_by) ---
-   n_term <- tabulate(x$i_key[x$EVENT %in% term_ind], n)
-   n_cens <- tabulate(x$i_key[x$EVENT %in% cens_ind], n)
 
-   if (any(n_term > 1) || any(n_cens > 1) || any(n_term > 0 & n_cens > 0)) {
-     fs <- first_per_subject(which(x$EVENT %in% c(term_ind, cens_ind)))
-     stop_time <- rep(Inf, n)
-     stop_time[x$i_key[fs]] <- x$TIME[fs]
-     x <- x[TIME <= stop_time[i_key]]
-
-     if (any(n_term > 1 & n_cens == 0))
-       cat("Note: Multiple terminal events in at least 1 subject. First terminal event used.\n")
-     if (any(n_cens > 1 & n_term == 0))
-       cat("Note: Multiple censor times in at least 1 subject. First censoring event used.\n")
-     if (any(n_term > 0 & n_cens > 0))
-       cat("Note: At least 1 subject has both terminal and censor event. First terminal or censoring event used.\n")
+   # --- Data validation: collect all problems, then stop once ---
+   show_ids <- function(rows) {
+     ids <- unique(x$ID[rows])
+     paste0(paste(ids[seq_len(min(5, length(ids)))], collapse = ", "),
+            if (length(ids) > 5) paste0(" ... (", length(ids), " IDs in total)") else "")
    }
+
+   # rows (in sorted order) whose subject and time match the previous row in `rows`
+   adjacent_dups <- function(rows) {
+     if (length(rows) < 2L) return(integer(0))
+     a <- rows[-length(rows)]
+     b <- rows[-1L]
+     b[x$i_key[a] == x$i_key[b] & x$TIME[a] == x$TIME[b]]
+   }
+
+   errs <- character(0)
+
+   is_cens <- x$EVENT %in% cens_ind          # FALSE everywhere if cens_ind is NA
+   is_term <- x$EVENT %in% term_ind
+
+   # 1-3. Multiple events for the same ID at the same TIME, reported as one error:
+   #      - two non-censoring events at the same TIME
+   #      - two censoring events at the same TIME
+   #      - a terminal event at the same TIME as a censoring event
+   dup    <- adjacent_dups(which(!is_cens))
+   dup_c  <- adjacent_dups(which(is_cens))
+   key    <- x$i_key * (max_time + 1) + x$TIME
+   tc_bad <- which(is_term & key %in% key[is_cens])
+
+   same_time <- c(dup, dup_c, tc_bad)
+   if (length(same_time))
+     errs <- c(errs, paste0("Multiple events for the same ID at the same time interval. Affected ID(s): ",
+                            show_ids(same_time)))
+
+   # 4. Nothing may occur at a LATER time than a terminal or censoring event
+   for (chk in list(list(ind = term_ind, lab = "terminal"),
+                    list(ind = cens_ind, lab = "censoring"))) {
+     if (is.na(chk$ind)) next
+     fr <- first_per_subject(which(x$EVENT == chk$ind))   # earliest such event per subject
+     stop_time <- rep(Inf, n)
+     stop_time[x$i_key[fr]] <- x$TIME[fr]
+     bad <- which(x$TIME > stop_time[x$i_key])
+     if (length(bad))
+       errs <- c(errs, paste0("A ", chk$lab, " event is followed by another event at a later time interval. ",
+                              "Affected ID(s): ", show_ids(bad)))
+   }
+
+   if (length(errs))
+     stop("Data validation failed with ", length(errs), " problem(s):\n",
+          paste0("  ", seq_along(errs), ". ", errs, collapse = "\n"),
+          call. = FALSE)
+
+
 
    # --- Event renaming: vectorized replacement for nam(), with "_" separator ---
    x[, evtp_h := paste0(EVENT, "_", rowid(i_key, EVENT))]
 
-   # --- Drop events after censoring; bump censor at max_time ---
+   # --- Censor bump: a censoring event at max_time moves to max_time + 1 ---
    x[, evtm_h := TIME]
-   fc <- first_per_subject(which(x$EVENT %in% cens_ind))
-   cens_time <- rep(NA_real_, n)
-   cens_time[x$i_key[fc]] <- x$TIME[fc]
-   x2 <- x[is.na(cens_time[i_key]) | TIME <= cens_time[i_key]]
-   x2[EVENT %in% cens_ind & evtm_h == max_time, evtm_h := max_time + 1]
+   x[EVENT %in% cens_ind & evtm_h == max_time, evtm_h := max_time + 1]
+   x2 <- x
 
    # --- Time matrix: direct fill instead of pivot_wider ---
    cols <- unique(x2$evtp_h)

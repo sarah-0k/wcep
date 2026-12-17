@@ -5,6 +5,10 @@
 * Allow plotting of unequal follow-up times
 * Add additional efficiency updates and error checks to plot code
 
+## Minor updates
+* New error logging when multiple events per ID/time interval occur
+* New error logging when post-terminal or post-censor events occur in data
+
 # wcep (development version 1.0.3.9002)
 ## Major changes
 * Full rewrite of data processing core code to use data.table functionality.

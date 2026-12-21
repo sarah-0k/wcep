@@ -43,6 +43,14 @@ NULL
 #' specify the reference level group. If \code{split = FALSE} and no reference level is
 #' provided, the package will default to the observed ordering of the group column.
 #'
+#' @details \code{wcep} does not currently support multiple events for a single ID within the same event time interval.
+#' If all events are required, consider splitting the event time into smaller intervals
+#' (e.g., day to hour) to allow all events to be counted. For time-to-first event analyses,
+#' provide data object with only first occurring event (per ID) and set all weights to 1.
+#' \code{wcep} will provide a list of impacted ID values that have multiple events per time interval,
+#' as well as for other data cleaning issues such as those with multiple terminal or censoring event types.
+#'
+#'
 #' @return A wcep object (list). If (\code{simplify = TRUE}) this will include
 #' survival probabilities, variance, and upper and lower CIs. If (\code{simplify = FALSE})
 #' an ID x time life table will be output as well. If (\code{split = TRUE}), outputs

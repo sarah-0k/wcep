@@ -62,6 +62,14 @@ Analyze given data frame and return Kaplan-Meier-like event weighted survival
  and optionally, a two-level group to split on. The package will generate the event weighted survival curve and
  confidence interval.
 }
+\details{
+\code{wcep} does not currently support multiple events for a single ID within the same event time interval.
+If all events are required, consider splitting the event time into smaller intervals
+(e.g., day to hour) to allow all events to be counted. For time-to-first event analyses,
+provide data object with only first occurring event (per ID) and set all weights to 1.
+\code{wcep} will provide a list of impacted ID values that have multiple events per time interval,
+as well as for other data cleaning issues such as those with multiple terminal or censoring event types.
+}
 \section{References}{
 
 Bakal J., Westerhout C. M., Armstrong P. W. (2015) Impact of weighted composite

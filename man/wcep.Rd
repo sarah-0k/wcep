@@ -79,13 +79,17 @@ controlled trails. \var{Statistical Methods in Medicine Research}. \bold{24}(6) 
 Nabipoor M., Westerhout C. M., Rathwell S., Bakal J. (2023) The empirical
 estimate of the survival and variance using a weighted composite endpoint,
 \var{BMC Medical Research Methodology}. \bold{23}(35).
+
+Falvey C., Barnhart H., Rathwell S., Bakal J., Lokhnygina Y., Westerhout C.,
+(2026) Weighted Composite Endpoint (WCE) Approach for Time-to-Event Hierarchical
+Endpoints in the Presence of non-Informative Censoring, \var{arXiv:2612.13962 (Preprint)}
 }
 
 \examples{
 data(toyexample)
 #event weights
 weights <- data.frame(event = c('CHF','DTH','SHK','REMI','N'), weight = c(0.3,1,0.5,0.2,0))
-res1 <- wcep(data = toyexample[,1:3], weights = weights, split = FALSE, simplify = FALSE)
+res1 <- wcep(data = toyexample, weights = weights, split = FALSE, simplify = FALSE)
 str(res1)
 res1$survival_probabilities
 plot(res1)
@@ -98,8 +102,9 @@ wcep_logrank(res2)
 \code{\link[survival:coxph]{coxph}} for Anderson Gill model
 }
 \author{
-Majid Nabipoor: nabipoor@ualberta.ca,
 Cynthia Westerhout: cindy.westerhout@ualberta.ca,
 Jeffrey Bakal: jbakal@ualberta.ca,
-Sarah Rathwell: srathwel@ualberta.ca
+Sarah Rathwell: srathwel@ualberta.ca,
+Caroline Falvey: caroline.falvey@duke.edu,
+Huiman Barnhart: huiman.barnhart@duke.edu
 }
